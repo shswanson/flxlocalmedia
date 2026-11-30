@@ -172,6 +172,15 @@ function flxlm_ats_render_form( $job_id = 0 ) {
 				</div>
 			</div>
 
+			<?php
+			// The accommodation address is HR's own inbox, not jobs@. jobs@ feeds the hiring
+			// system, and accommodation or medical details must stay out of the application record.
+			?>
+			<p class="flxlm-ats-accommodation">
+				Need an accommodation to apply, or can't use this form? Email
+				<a href="mailto:dlynn@flxlocalmedia.com">dlynn@flxlocalmedia.com</a> and we will take your application another way.
+			</p>
+
 			<div class="flxlm-form__row">
 				<button type="submit" class="flx-btn">Submit Application</button>
 			</div>
@@ -221,8 +230,10 @@ function flxlm_ats_render_form( $job_id = 0 ) {
 			</script>
 
 			<p class="flxlm-ats-eeo-note">
-				<em>FLX Local Media is an equal opportunity employer. Your application is kept private and is
-				seen only by the people hiring for this role.</em>
+				<em>FLX Local Media is an equal opportunity employer. Your application is shared only with FLX Local
+				Media staff who handle hiring, who may also consider you for other openings, and with the outside
+				services we use to run our hiring. We never sell it, and we keep applications on file after the job
+				is filled.</em>
 			</p>
 		</form>
 	</div>
@@ -251,7 +262,7 @@ function flxlm_ats_handle_apply() {
 		flxlm_ats_apply_fail(
 			'Your resume was larger than this site accepts, so the form could not be sent. '
 				. 'Please attach a file under ' . flxlm_ats_max_upload_label()
-				. ' and try again, or email it to us and we will add it for you.',
+				. ' and try again, or email it to dlynn@flxlocalmedia.com and we will add it for you.',
 			$referer ? $referer : home_url( '/careers/' )
 		);
 	}
@@ -339,7 +350,7 @@ function flxlm_ats_catch_discarded_post() {
 	flxlm_ats_apply_fail(
 		'Your resume was larger than this site accepts, so the form could not be sent. '
 			. 'Please attach a file under ' . flxlm_ats_max_upload_label()
-			. ' and try again, or email it to us and we will add it for you.',
+			. ' and try again, or email it to dlynn@flxlocalmedia.com and we will add it for you.',
 		$referer ? $referer : home_url( '/careers/' )
 	);
 }
