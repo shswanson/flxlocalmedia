@@ -296,10 +296,18 @@ function flxlm_ats_send_html( $to, $subject, $html ) {
 	/*
 	 * The sender NAME is set here. The sender ADDRESS is deliberately not.
 	 *
-	 * Out of the box this site sends as "WordPress <noreply@yourwpsite.email>",
+	 * When the site's mail relay is configured, the must-use plugin flxlm-mail
+	 * (mu-plugins/flxlm-mail.php) catches this call before core sends it and
+	 * hands the mail to Google as web@flxlocalmedia.com, which passes SPF and
+	 * DMARC for the domain. It reads the name set below, so this filter still
+	 * decides what the candidate sees. When the relay is not configured, or fails
+	 * for any reason, the mail goes out through the host's own mailer exactly as
+	 * it always did, and the rest of this comment is about that path.
+	 *
+	 * Out of the box the host's mailer sends as "WordPress <noreply@yourwpsite.email>",
 	 * which is the host's placeholder and reads to a candidate like spam. The
-	 * obvious fix is to send as noreply@flxlocalmedia.com instead, and that
-	 * would be worse than the problem: flxlocalmedia.com publishes
+	 * obvious fix is to send as noreply@flxlocalmedia.com instead, and on that
+	 * path it would be worse than the problem: flxlocalmedia.com publishes
 	 * "v=spf1 include:_spf.google.com ~all" with DMARC p=quarantine, and this
 	 * host's mail server is not in that record. Mail sent as the domain would
 	 * fail SPF, fail DMARC alignment, and be quarantined, so the applicant
@@ -309,10 +317,6 @@ function flxlm_ats_send_html( $to, $subject, $html ) {
 	 * Changing only the display name is free: the From domain stays the one
 	 * that is actually authorized, so delivery is unaffected, and the candidate
 	 * sees the company rather than the software.
-	 *
-	 * Sending as the real domain needs either the mail host added to the SPF
-	 * record or an authorized relay, which is worth doing as part of the move
-	 * off this platform rather than pinned to it now.
 	 */
 	$from_name = function () {
 		return 'FLX Local Media';
