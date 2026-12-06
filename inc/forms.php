@@ -72,6 +72,134 @@ function flxlm_form_utm_keys() {
 	return array( 'utm_source', 'utm_medium', 'utm_campaign' );
 }
 
+/*
+ * Spam traps for the contact form. Same three checks as the careers form
+ * (plugin/flxlm-ats), copied here so the theme never depends on that plugin:
+ *
+ *   honeypot     a field a person never sees and never fills
+ *   dwell time   a form returned faster than a person can type is not a person
+ *   rate limit   a handful of submissions per visitor, then silence
+ *
+ * Every trap answers a bot with the normal "thanks" redirect and sends no email,
+ * so a bot believes it succeeded and does not adapt. Each drop is logged.
+ */
+
+/** Fastest a human could plausibly complete the form, in seconds. */
+const FLXLM_CONTACT_MIN_DWELL = 4;
+
+/** Contact submissions allowed per visitor IP, per window. */
+const FLXLM_CONTACT_RATE_LIMIT = 3;
+
+/** Length of the rate-limit window, in seconds. */
+const FLXLM_CONTACT_RATE_WINDOW = 10 * MINUTE_IN_SECONDS;
+
+/** Longest "anything else" message we keep, in characters. Matches the textarea maxlength. */
+const FLXLM_CONTACT_MESSAGE_MAX = 2000;
+
+/**
+ * The visitor's IP address, or '' when none can be read.
+ *
+ * The site sits behind Cloudflare, where REMOTE_ADDR can be a Cloudflare edge
+ * shared by many visitors, so the connecting-IP header is preferred when present.
+ *
+ * @return string
+ */
+function flxlm_contact_client_ip() {
+	foreach ( array( 'HTTP_CF_CONNECTING_IP', 'REMOTE_ADDR' ) as $key ) {
+		if ( empty( $_SERVER[ $key ] ) || ! is_string( $_SERVER[ $key ] ) ) {
+			continue;
+		}
+		$ip = trim( sanitize_text_field( wp_unslash( $_SERVER[ $key ] ) ) );
+		if ( false !== filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+			return $ip;
+		}
+	}
+
+	return '';
+}
+
+/**
+ * Hash of the visitor's IP address; '' when there is no address.
+ *
+ * Used for the rate-limit key and the log line, so neither the options table
+ * nor the error log becomes a list of visitors' addresses.
+ *
+ * @return string
+ */
+function flxlm_contact_ip_hash() {
+	$ip = flxlm_contact_client_ip();
+
+	return '' === $ip ? '' : hash( 'sha256', $ip );
+}
+
+/**
+ * Leave a trace for a submission we dropped on purpose.
+ *
+ * @param string $reason honeypot|too_fast|rate_limit.
+ */
+function flxlm_contact_log_drop( $reason ) {
+	$hash = flxlm_contact_ip_hash();
+	error_log( 'flxlm_contact: dropped ' . $reason . ' ip_hash=' . ( '' === $hash ? 'none' : substr( $hash, 0, 8 ) ) );
+}
+
+/**
+ * Send the visitor to the normal "thanks" banner. Never returns.
+ *
+ * Used for real submissions and for every silent drop, so a bot cannot tell
+ * the two apart.
+ */
+function flxlm_contact_redirect_success() {
+	$redirect = add_query_arg( 'contact', 'success', wp_get_referer() ? wp_get_referer() : home_url( '/contact/' ) );
+	wp_safe_redirect( $redirect . '#review' );
+	exit;
+}
+
+/**
+ * Check, and consume, this visitor's rate limit.
+ *
+ * A fixed window that opens at the visitor's first submission. A refused attempt
+ * does NOT extend the window, so hammering the form after being blocked cannot
+ * hold the block open, and a real person behind a shared office address gets
+ * back in when the window ends.
+ *
+ * Fails open: with no readable IP address, nothing is limited.
+ *
+ * @return bool True when the submission may go ahead.
+ */
+function flxlm_contact_check_rate_limit() {
+	$hash = flxlm_contact_ip_hash();
+	if ( '' === $hash ) {
+		return true;
+	}
+
+	$key   = 'flxlm_contact_rl_' . $hash;
+	$now   = time();
+	$state = get_transient( $key );
+	$count = ( is_array( $state ) && isset( $state['n'], $state['t'] ) ) ? (int) $state['n'] : 0;
+	$start = ( $count > 0 ) ? (int) $state['t'] : $now;
+
+	// A window that has already run out starts over.
+	if ( $now - $start >= FLXLM_CONTACT_RATE_WINDOW ) {
+		$count = 0;
+		$start = $now;
+	}
+
+	if ( $count >= FLXLM_CONTACT_RATE_LIMIT ) {
+		return false;
+	}
+
+	set_transient(
+		$key,
+		array(
+			'n' => $count + 1,
+			't' => $start,
+		),
+		max( 1, FLXLM_CONTACT_RATE_WINDOW - ( $now - $start ) )
+	);
+
+	return true;
+}
+
 /**
  * Render the contact form (the free local marketing review request).
  */
@@ -82,10 +210,26 @@ function flxlm_render_contact_form() {
 	<form class="flxlm-form" method="post" action="<?php echo esc_url( $action ); ?>">
 		<?php wp_nonce_field( $nonce_action, 'flxlm_form_nonce' ); ?>
 		<input type="hidden" name="action" value="flxlm_contact_submit" />
+		<?php
+		// Pages can be served from cache, so this time may be hours old. That is safe:
+		// an old time only ever makes the visitor look slower, never faster, and the
+		// handler lets a missing, garbled or future time straight through.
+		?>
+		<input type="hidden" name="rendered_at" value="<?php echo esc_attr( time() ); ?>" />
 		<input type="hidden" name="source_page" value="<?php echo esc_attr( get_the_title() . ' (' . get_permalink() . ')' ); ?>" />
 <?php foreach ( flxlm_form_utm_keys() as $utm_key ) : ?>
 		<input type="hidden" name="<?php echo esc_attr( $utm_key ); ?>" value="<?php echo esc_attr( sanitize_text_field( wp_unslash( $_GET[ $utm_key ] ?? '' ) ) ); ?>" />
 <?php endforeach; ?>
+
+		<?php
+		// The honeypot. Moved off-screen by CSS (not display:none, which bots skip),
+		// hidden from screen readers by aria-hidden and taken out of the tab order.
+		// Bots fill every field they find; people never see this one.
+		?>
+		<div class="flxlm-form__hp" aria-hidden="true">
+			<label for="flxlm-website">Website</label>
+			<input type="text" id="flxlm-website" name="website" tabindex="-1" autocomplete="off" />
+		</div>
 
 		<div class="flxlm-form__row flxlm-form__row--two">
 			<div class="flxlm-form__field">
@@ -106,6 +250,13 @@ function flxlm_render_contact_form() {
 			<div class="flxlm-form__field">
 				<label for="flxlm-phone">Phone</label>
 				<input type="tel" id="flxlm-phone" name="phone" autocomplete="tel" />
+			</div>
+		</div>
+
+		<div class="flxlm-form__row">
+			<div class="flxlm-form__field">
+				<label for="flxlm-message">Anything else we should know? (optional)</label>
+				<textarea id="flxlm-message" name="message" rows="4" maxlength="<?php echo esc_attr( FLXLM_CONTACT_MESSAGE_MAX ); ?>"></textarea>
 			</div>
 		</div>
 
@@ -134,6 +285,29 @@ function flxlm_handle_contact_submit() {
 		wp_die( 'Security check failed.', 'Error', array( 'response' => 403 ) );
 	}
 
+	// --- Bot checks. Each answers with the normal "thanks" page and sends nothing. ---
+
+	// A filled honeypot. A text box with anything in it (or a posted array) is a bot.
+	$trap = $_POST['website'] ?? '';
+	if ( is_array( $trap ) || '' !== trim( (string) $trap ) ) {
+		flxlm_contact_log_drop( 'honeypot' );
+		flxlm_contact_redirect_success();
+	}
+
+	// Returned faster than a person can type. Fails open: only a plain whole-number
+	// time that is in the past and under FLXLM_CONTACT_MIN_DWELL seconds old counts.
+	// A missing, garbled or future time (or a page cached for hours) lets it through.
+	$rendered_at = $_POST['rendered_at'] ?? '';
+	if ( is_string( $rendered_at ) && ctype_digit( $rendered_at ) && strlen( $rendered_at ) <= 12 ) {
+		$elapsed = time() - (int) $rendered_at;
+		if ( $elapsed >= 0 && $elapsed < FLXLM_CONTACT_MIN_DWELL ) {
+			flxlm_contact_log_drop( 'too_fast' );
+			flxlm_contact_redirect_success();
+		}
+	}
+
+	// --- A real submission. ---
+
 	// The form asks for one name field. Pages served from cache before 2026-11-21
 	// may still post first_name/last_name and the longer question set, so accept both.
 	$full_name = trim( sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ) );
@@ -160,6 +334,10 @@ function flxlm_handle_contact_submit() {
 		'utm_campaign'  => sanitize_text_field( wp_unslash( $_POST['utm_campaign'] ?? '' ) ),
 	);
 
+	// Keep the optional message to the length the form allows. Browsers send line
+	// breaks as CRLF, so count each as one character before trimming.
+	$data['message'] = mb_substr( str_replace( "\r\n", "\n", $data['message'] ), 0, FLXLM_CONTACT_MESSAGE_MAX );
+
 	// Only accept a spend answer from the list we offered.
 	if ( ! in_array( $data['annual_spend'], flxlm_form_spend_options(), true ) ) {
 		$data['annual_spend'] = '';
@@ -170,6 +348,13 @@ function flxlm_handle_contact_submit() {
 		$back = wp_get_referer() ? wp_get_referer() : home_url( '/contact/' );
 		wp_safe_redirect( add_query_arg( 'contact', 'missing', remove_query_arg( 'contact', $back ) ) . '#review' );
 		exit;
+	}
+
+	// Too many from one visitor. Checked after the required fields so a person who
+	// mistyped one is not charged for it, and before the email so a flood sends nothing.
+	if ( ! flxlm_contact_check_rate_limit() ) {
+		flxlm_contact_log_drop( 'rate_limit' );
+		flxlm_contact_redirect_success();
 	}
 
 	// Every lead goes to the assigner, who picks a rep and replies to all. Scott stays copied.
@@ -187,7 +372,13 @@ function flxlm_handle_contact_submit() {
 	$body .= "Name: {$data['name']}\n";
 	$body .= "Business: {$data['business_name']}\n";
 	$body .= "Email: {$data['email']}\n";
-	$body .= "Phone: {$data['phone']}\n\n";
+	$body .= "Phone: {$data['phone']}\n";
+
+	// The optional "anything else" box, on its own lines so its line breaks survive.
+	if ( '' !== $data['message'] ) {
+		$body .= "Details:\n{$data['message']}\n";
+	}
+	$body .= "\n";
 
 	// Older cached pages may still send these; include them only when filled in.
 	$extras = array(
@@ -195,7 +386,6 @@ function flxlm_handle_contact_submit() {
 		'business_type' => 'Kind of business',
 		'annual_spend'  => 'Annual marketing spend',
 		'interest'      => 'Interest',
-		'message'       => 'Message',
 	);
 	foreach ( $extras as $key => $label ) {
 		if ( '' !== $data[ $key ] ) {
@@ -214,9 +404,7 @@ function flxlm_handle_contact_submit() {
 	do_action( 'flxlm_contact_submitted', $data );
 
 	// Redirect back to contact page with success flag.
-	$redirect = add_query_arg( 'contact', 'success', wp_get_referer() ? wp_get_referer() : home_url( '/contact/' ) );
-	wp_safe_redirect( $redirect . '#review' );
-	exit;
+	flxlm_contact_redirect_success();
 }
 add_action( 'admin_post_flxlm_contact_submit', 'flxlm_handle_contact_submit' );
 add_action( 'admin_post_nopriv_flxlm_contact_submit', 'flxlm_handle_contact_submit' );

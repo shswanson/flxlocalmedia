@@ -1305,6 +1305,15 @@ p + p {
 	margin-bottom: 1.25rem;
 }
 
+/* Spam trap: off-screen, not display:none (bots skip display:none fields). */
+.flxlm-form__hp {
+	position: absolute !important;
+	left: -9999px !important;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+
 .flxlm-form__row--two {
 	display: grid;
 	grid-template-columns: 1fr;
