@@ -364,7 +364,10 @@ function flxlm_handle_contact_submit() {
 	$subject = 'New lead to assign: ' . $who . ' (' . $source . ')';
 	$headers = array(
 		'Cc: ' . get_option( 'admin_email' ),
-		'Reply-To: ' . $data['name'] . ' <' . $data['email'] . '>',
+		// Reply-To is the assigner and the copied admin, never the customer. The body
+		// asks the assigner to "reply-all with who has it"; with the customer as
+		// Reply-To that reply-all would go straight to them. Their email is in the body.
+		'Reply-To: ' . $to . ', ' . get_option( 'admin_email' ),
 	);
 
 	$body  = "Please assign this lead to a rep and reply-all with who has it.\n";
@@ -398,7 +401,15 @@ function flxlm_handle_contact_submit() {
 	$body .= "UTM medium: {$data['utm_medium']}\n";
 	$body .= "UTM campaign: {$data['utm_campaign']}\n";
 
+	// Name the sender for this one send, then take the filter off again so no other
+	// mail in the request is renamed. Same add/remove pattern as the careers mail
+	// (plugin/flxlm-ats/inc/notify.php).
+	$lead_from_name = function () {
+		return 'FLX Website Leads';
+	};
+	add_filter( 'wp_mail_from_name', $lead_from_name );
 	wp_mail( $to, $subject, $body, $headers );
+	remove_filter( 'wp_mail_from_name', $lead_from_name );
 
 	// Allow plugins/integrations to hook in.
 	do_action( 'flxlm_contact_submitted', $data );
