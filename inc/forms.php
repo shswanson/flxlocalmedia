@@ -403,7 +403,8 @@ function flxlm_handle_contact_submit() {
 
 	// Name the sender for this one send, then take the filter off again so no other
 	// mail in the request is renamed. Same add/remove pattern as the careers mail
-	// (plugin/flxlm-ats/inc/notify.php).
+	// (plugin/flxlm-ats/inc/notify.php). The flxlm-mail mu-plugin reads this same
+	// filter when it relays the mail through Google, so the name holds either way.
 	$lead_from_name = function () {
 		return 'FLX Website Leads';
 	};
