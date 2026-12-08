@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: FLXLM - Site Mail via Google
- * Description: Hands every wp_mail() call to the FLX mail relay, a Cloudflare Worker that sends through Google as web@flxlocalmedia.com. Any failure falls back to the host's own mailer, so no email is ever lost. Inert unless the relay constants are set in wp-config.php.
- * Version:     1.0.0
+ * Description: Hands every wp_mail() call to the FLX mail relay, a Cloudflare Worker that sends through Google as web@flxlocalmedia.com. Any failure falls back to the host's own mailer, so no email is ever lost. Inert unless the relay constants are set in wp-config.php. Also gives the contact form a signed line to the Worker's lead screen (flxlm_relay_post).
+ * Version:     1.1.0
  * Author:      FLX Local Media
  *
  * WHY THIS EXISTS:
@@ -176,6 +176,57 @@ function flxlm_mail_parse_headers( $headers ) {
 }
 
 /**
+ * The address of another route on the relay Worker, e.g. '/classify'.
+ *
+ * Derived from FLXLM_MAIL_RELAY_URL (which ends in /send), so wp-config.php
+ * keeps one relay address. '' when the relay is not configured.
+ *
+ * @param string $path Route, starting with a slash.
+ * @return string
+ */
+function flxlm_relay_url( $path ) {
+	if ( ! flxlm_mail_relay_configured() ) {
+		return '';
+	}
+	return preg_replace( '#/send/?$#', '', (string) FLXLM_MAIL_RELAY_URL ) . $path;
+}
+
+/**
+ * POST a signed JSON payload to the relay Worker.
+ *
+ * Shared by the mail send and the contact form's lead screen, so every call to
+ * the Worker is signed the same way.
+ *
+ * @param string $url     Full Worker URL.
+ * @param array  $payload JSON-encodable payload.
+ * @param int    $timeout Seconds.
+ * @return array|WP_Error What wp_remote_post returns.
+ */
+function flxlm_relay_post( $url, array $payload, $timeout ) {
+	// The exact string signed is the exact string sent, so the Worker can verify it byte for byte.
+	$body = wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+	if ( ! is_string( $body ) ) {
+		return new WP_Error( 'json', 'could not encode the payload' );
+	}
+
+	$timestamp = (string) time();
+	return wp_remote_post(
+		$url,
+		array(
+			'timeout'     => $timeout,
+			// Never follow a redirect: it would replay the signed body somewhere else.
+			'redirection' => 0,
+			'headers'     => array(
+				'Content-Type'    => 'application/json',
+				'X-FLX-Timestamp' => $timestamp,
+				'X-FLX-Signature' => hash_hmac( 'sha256', $timestamp . '.' . $body, FLXLM_MAIL_RELAY_SECRET ),
+			),
+			'body'        => $body,
+		)
+	);
+}
+
+/**
  * Send one mail through the relay.
  *
  * @param array $atts Arguments as pre_wp_mail receives them (to, subject,
@@ -233,27 +284,7 @@ function flxlm_mail_relay( array $atts ) {
 	$payload['from_name'] = $from_name;
 	$payload['source']    = 'flxlocalmedia.com';
 
-	// The exact string signed is the exact string sent, so the Worker can verify it byte for byte.
-	$body = wp_json_encode( $payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-	if ( ! is_string( $body ) ) {
-		return flxlm_mail_fallback( 'json', 'could not encode the message' );
-	}
-
-	$timestamp = (string) time();
-	$response  = wp_remote_post(
-		FLXLM_MAIL_RELAY_URL,
-		array(
-			'timeout'     => 10,
-			// Never follow a redirect: it would replay the signed body somewhere else.
-			'redirection' => 0,
-			'headers'     => array(
-				'Content-Type'    => 'application/json',
-				'X-FLX-Timestamp' => $timestamp,
-				'X-FLX-Signature' => hash_hmac( 'sha256', $timestamp . '.' . $body, FLXLM_MAIL_RELAY_SECRET ),
-			),
-			'body'        => $body,
-		)
-	);
+	$response = flxlm_relay_post( FLXLM_MAIL_RELAY_URL, $payload, 10 );
 
 	if ( is_wp_error( $response ) ) {
 		return flxlm_mail_fallback( $response->get_error_code(), $response->get_error_message() );

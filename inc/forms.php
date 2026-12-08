@@ -82,6 +82,7 @@ function flxlm_form_utm_keys() {
  *
  * Every trap answers a bot with the normal "thanks" redirect and sends no email,
  * so a bot believes it succeeded and does not adapt. Each drop is logged.
+ * What gets past them meets the lead screen (flxlm_contact_screen, below).
  */
 
 /** Fastest a human could plausibly complete the form, in seconds. */
@@ -198,6 +199,161 @@ function flxlm_contact_check_rate_limit() {
 	);
 
 	return true;
+}
+
+/*
+ * The lead screen. The bot traps above stop scripts, but not the people and
+ * tools that fill the form in by hand to sell to FLX (call-back services, SEO
+ * and website offers, "family office" openers, crypto links). Every one of those
+ * reached the sales director as "New lead to assign" until 2026-12-08.
+ *
+ * So each submission that passes the traps is put to the FLX mail relay
+ * Worker's /classify route, which asks Cloudflare's Clef model whether the
+ * sender looks like a customer (fldn#1638; the question, the bar and how it was
+ * tested are in the Worker's mail-relay/src/classify.js). A held-back lead is
+ * never thrown away: it goes to the site admin with a subject a Gmail filter
+ * files out of the inbox, so a real lead caught by mistake can still be found.
+ *
+ * It fails open. With no relay configured, a timeout, an error or an answer it
+ * does not recognize, the lead goes to the sales director exactly as before.
+ */
+
+/** Seconds to wait for the screen before sending the lead through unscreened. */
+const FLXLM_CONTACT_SCREEN_TIMEOUT = 6;
+
+/** Subject prefix of held-back leads. A Gmail filter on the admin mailbox keys on it. */
+const FLXLM_CONTACT_FILTERED_SUBJECT = 'Website spam check held back';
+
+/**
+ * Ask the lead screen about one submission.
+ *
+ * @param array $data Sanitized submission from flxlm_handle_contact_submit().
+ * @return array|null {screen, verdict, customer} or null when it could not say.
+ */
+function flxlm_contact_screen( array $data ) {
+	if ( ! function_exists( 'flxlm_relay_post' ) || ! function_exists( 'flxlm_relay_url' ) ) {
+		error_log( 'flxlm_contact: screen skipped (mail relay plugin missing)' );
+		return null;
+	}
+	$url = flxlm_relay_url( '/classify' );
+	if ( '' === $url ) {
+		error_log( 'flxlm_contact: screen skipped (relay not configured)' );
+		return null;
+	}
+
+	// Pages cached from before 2026-11-21 post the old "holding back" box instead.
+	$message = trim( $data['message'] . "\n" . $data['holding_back'] );
+
+	$response = flxlm_relay_post(
+		$url,
+		array(
+			'name'     => $data['name'],
+			'business' => $data['business_name'],
+			'email'    => $data['email'],
+			'phone'    => $data['phone'],
+			'message'  => $message,
+		),
+		FLXLM_CONTACT_SCREEN_TIMEOUT
+	);
+
+	if ( is_wp_error( $response ) ) {
+		error_log( 'flxlm_contact: screen failed (' . $response->get_error_code() . '); sending unscreened' );
+		return null;
+	}
+	$code    = (int) wp_remote_retrieve_response_code( $response );
+	$decoded = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+	if ( 200 !== $code || ! is_array( $decoded ) || true !== ( $decoded['ok'] ?? null )
+		|| ! in_array( $decoded['screen'] ?? null, array( 'pass', 'filter' ), true )
+		|| ! is_numeric( $decoded['customer'] ?? null ) ) {
+		error_log( 'flxlm_contact: screen failed (HTTP ' . $code . '); sending unscreened' );
+		return null;
+	}
+
+	return array(
+		'screen'   => $decoded['screen'],
+		'verdict'  => is_string( $decoded['verdict'] ?? null ) ? sanitize_key( $decoded['verdict'] ) : '',
+		'customer' => (float) $decoded['customer'],
+	);
+}
+
+/**
+ * The screen's answer as one line a person can read.
+ *
+ * @param array|null $screen From flxlm_contact_screen().
+ * @return string
+ */
+function flxlm_contact_screen_line( $screen ) {
+	if ( ! is_array( $screen ) ) {
+		return 'Spam check: not available, sent unscreened';
+	}
+	$kinds = array(
+		'customer' => 'looks like a customer',
+		'vendor'   => 'looks like a sales pitch to FLX',
+		'junk'     => 'looks like a bot or scam',
+	);
+	$kind = $kinds[ $screen['verdict'] ] ?? 'unclear';
+	return sprintf( 'Spam check: %s (%d%% chance it is a customer)', $kind, (int) round( $screen['customer'] * 100 ) );
+}
+
+/**
+ * The lead itself, as plain text: the same block in the lead email and the held-back copy.
+ *
+ * @param array $data Sanitized submission.
+ * @return string
+ */
+function flxlm_contact_lead_text( array $data ) {
+	$body  = "Name: {$data['name']}\n";
+	$body .= "Business: {$data['business_name']}\n";
+	$body .= "Email: {$data['email']}\n";
+	$body .= "Phone: {$data['phone']}\n";
+
+	// The optional "anything else" box, on its own lines so its line breaks survive.
+	if ( '' !== $data['message'] ) {
+		$body .= "Details:\n{$data['message']}\n";
+	}
+	$body .= "\n";
+
+	// Older cached pages may still send these; include them only when filled in.
+	$extras = array(
+		'holding_back'  => 'Holding the business back',
+		'business_type' => 'Kind of business',
+		'annual_spend'  => 'Annual marketing spend',
+		'interest'      => 'Interest',
+	);
+	foreach ( $extras as $key => $label ) {
+		if ( '' !== $data[ $key ] ) {
+			$body .= "{$label}: {$data[ $key ]}\n";
+		}
+	}
+
+	$body .= "Source page: {$data['source_page']}\n";
+	$body .= "UTM source: {$data['utm_source']}\n";
+	$body .= "UTM medium: {$data['utm_medium']}\n";
+	$body .= "UTM campaign: {$data['utm_campaign']}\n";
+
+	return $body;
+}
+
+/**
+ * Send one lead email as "FLX Website Leads".
+ *
+ * Names the sender for this one send, then takes the filter off again so no other
+ * mail in the request is renamed. Same add/remove pattern as the careers mail
+ * (plugin/flxlm-ats/inc/notify.php). The flxlm-mail mu-plugin reads this same
+ * filter when it relays the mail through Google, so the name holds either way.
+ *
+ * @param string   $to      Recipient.
+ * @param string   $subject Subject.
+ * @param string   $body    Plain-text body.
+ * @param string[] $headers Extra headers.
+ */
+function flxlm_contact_mail( $to, $subject, $body, array $headers ) {
+	$lead_from_name = function () {
+		return 'FLX Website Leads';
+	};
+	add_filter( 'wp_mail_from_name', $lead_from_name );
+	wp_mail( $to, $subject, $body, $headers );
+	remove_filter( 'wp_mail_from_name', $lead_from_name );
 }
 
 /**
@@ -357,10 +513,30 @@ function flxlm_handle_contact_submit() {
 		flxlm_contact_redirect_success();
 	}
 
-	// Every lead goes to the assigner, who picks a rep and replies to all. Scott stays copied.
-	$to      = flxlm_get_lead_assigner();
-	$who     = '' !== $data['business_name'] ? $data['business_name'] : $data['name'];
-	$source  = '' !== $data['utm_source'] ? $data['utm_source'] : 'direct';
+	$to     = flxlm_get_lead_assigner();
+	$who    = '' !== $data['business_name'] ? $data['business_name'] : $data['name'];
+	$source = '' !== $data['utm_source'] ? $data['utm_source'] : 'direct';
+	$screen = flxlm_contact_screen( $data );
+
+	// Held back by the screen: to the admin only, under a subject a Gmail filter
+	// files away. The visitor sees the normal thanks page.
+	if ( is_array( $screen ) && 'filter' === $screen['screen'] ) {
+		error_log( sprintf( 'flxlm_contact: filtered %s customer=%.3f ip_hash=%s', $screen['verdict'], $screen['customer'], substr( flxlm_contact_ip_hash(), 0, 8 ) ) );
+		$body  = 'The website spam check kept this away from ' . $to . ". Nothing to do.\n";
+		$body .= 'If it is a real lead, forward it to ' . $to . ".\n\n";
+		$body .= flxlm_contact_screen_line( $screen ) . "\n\n";
+		$body .= flxlm_contact_lead_text( $data );
+		flxlm_contact_mail(
+			get_option( 'admin_email' ),
+			FLXLM_CONTACT_FILTERED_SUBJECT . ': ' . $who . ' (' . $screen['verdict'] . ')',
+			$body,
+			array()
+		);
+		do_action( 'flxlm_contact_filtered', $data, $screen );
+		flxlm_contact_redirect_success();
+	}
+
+	// Every other lead goes to the assigner, who picks a rep and replies to all. Scott stays copied.
 	$subject = 'New lead to assign: ' . $who . ' (' . $source . ')';
 	$headers = array(
 		'Cc: ' . get_option( 'admin_email' ),
@@ -372,45 +548,10 @@ function flxlm_handle_contact_submit() {
 
 	$body  = "Please assign this lead to a rep and reply-all with who has it.\n";
 	$body .= "The form only asks for the basics; the rep gets the details on the first call.\n\n";
-	$body .= "Name: {$data['name']}\n";
-	$body .= "Business: {$data['business_name']}\n";
-	$body .= "Email: {$data['email']}\n";
-	$body .= "Phone: {$data['phone']}\n";
+	$body .= flxlm_contact_lead_text( $data );
+	$body .= flxlm_contact_screen_line( $screen ) . "\n";
 
-	// The optional "anything else" box, on its own lines so its line breaks survive.
-	if ( '' !== $data['message'] ) {
-		$body .= "Details:\n{$data['message']}\n";
-	}
-	$body .= "\n";
-
-	// Older cached pages may still send these; include them only when filled in.
-	$extras = array(
-		'holding_back'  => 'Holding the business back',
-		'business_type' => 'Kind of business',
-		'annual_spend'  => 'Annual marketing spend',
-		'interest'      => 'Interest',
-	);
-	foreach ( $extras as $key => $label ) {
-		if ( '' !== $data[ $key ] ) {
-			$body .= "{$label}: {$data[ $key ]}\n";
-		}
-	}
-
-	$body .= "Source page: {$data['source_page']}\n";
-	$body .= "UTM source: {$data['utm_source']}\n";
-	$body .= "UTM medium: {$data['utm_medium']}\n";
-	$body .= "UTM campaign: {$data['utm_campaign']}\n";
-
-	// Name the sender for this one send, then take the filter off again so no other
-	// mail in the request is renamed. Same add/remove pattern as the careers mail
-	// (plugin/flxlm-ats/inc/notify.php). The flxlm-mail mu-plugin reads this same
-	// filter when it relays the mail through Google, so the name holds either way.
-	$lead_from_name = function () {
-		return 'FLX Website Leads';
-	};
-	add_filter( 'wp_mail_from_name', $lead_from_name );
-	wp_mail( $to, $subject, $body, $headers );
-	remove_filter( 'wp_mail_from_name', $lead_from_name );
+	flxlm_contact_mail( $to, $subject, $body, $headers );
 
 	// Allow plugins/integrations to hook in.
 	do_action( 'flxlm_contact_submitted', $data );
