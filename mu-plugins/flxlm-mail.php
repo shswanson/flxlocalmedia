@@ -30,8 +30,8 @@
  *   Option A - remove either constant from wp-config.php; mail returns to the
  *   host mailer on the next request.
  *   Option B - remove this file:
- *       ssh flxlm.tempurl.host
- *       mv site/public_html/wp-content/mu-plugins/flxlm-mail.php ~/flxlm-mail.php.off
+ *       ssh flxlm@34.85.169.92
+ *       mv /var/www/flxlm/public_html/wp-content/mu-plugins/flxlm-mail.php ~/flxlm-mail.php.off
  *
  * WHAT THE RELAY DOES NOT CARRY:
  * Attachments and embedded images are not relayed (they go through the host

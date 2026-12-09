@@ -13,8 +13,8 @@
  *   Option A — re-enable password login without touching this file:
  *       add to wp-config.php:  define( 'FLXLM_ALLOW_PASSWORD_LOGIN', true );
  *   Option B — remove the block entirely:
- *       ssh flxlm.tempurl.host
- *       mv site/public_html/wp-content/mu-plugins/flxlm-google-only-login.php ~/flxlm-google-only-login.php.off
+ *       ssh flxlm@34.85.169.92
+ *       mv /var/www/flxlm/public_html/wp-content/mu-plugins/flxlm-google-only-login.php ~/flxlm-google-only-login.php.off
  *
  * WHY THIS SHIPPED ONLY AFTER A REAL GOOGLE SIGN-IN WAS PROVEN:
  * Turning off password login before confirming the replacement works is how you

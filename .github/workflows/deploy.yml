@@ -15,6 +15,11 @@ concurrency:
   group: flxlm-deploy-${{ github.ref }}
   cancel-in-progress: false
 
+# One place for the WordPress root on the server. Every remote path and every
+# wp call below derives from it.
+env:
+  WP_PATH: /var/www/flxlm/public_html
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -49,7 +54,7 @@ jobs:
             --exclude 'plugin' \
             --exclude 'mu-plugins' \
             --exclude '*.md' \
-            ./ ${SERVER_USER}@${SERVER_HOST}:/home/claude/site/public_html/wp-content/themes/flxlocalmedia/
+            ./ ${SERVER_USER}@${SERVER_HOST}:${WP_PATH}/wp-content/themes/flxlocalmedia/
 
   # ---------------------------------------------------------------------------
   # The ATS ships as a plugin, not theme code, because applicant records are FCC
@@ -93,7 +98,7 @@ jobs:
             -e "ssh -i ~/.ssh/deploy_key -p ${SERVER_PORT:-22}" \
             --exclude '.DS_Store' \
             plugin/flxlm-ats/ \
-            ${SERVER_USER}@${SERVER_HOST}:/home/claude/site/public_html/wp-content/plugins/flxlm-ats/
+            ${SERVER_USER}@${SERVER_HOST}:${WP_PATH}/wp-content/plugins/flxlm-ats/
 
       - name: Sync the must-use plugins
         env:
@@ -108,7 +113,7 @@ jobs:
             -e "ssh -i ~/.ssh/deploy_key -p ${SERVER_PORT:-22}" \
             --exclude '.DS_Store' \
             mu-plugins/ \
-            ${SERVER_USER}@${SERVER_HOST}:/home/claude/site/public_html/wp-content/mu-plugins/
+            ${SERVER_USER}@${SERVER_HOST}:${WP_PATH}/wp-content/mu-plugins/
 
       - name: Activate the plugin
         env:
@@ -119,7 +124,7 @@ jobs:
         run: |
           # Idempotent: safe to run on every deploy, no-op when already active.
           ssh -i ~/.ssh/deploy_key -p ${SERVER_PORT:-22} ${SERVER_USER}@${SERVER_HOST} \
-            "wp plugin activate flxlm-ats --path=/home/claude/site/public_html || true"
+            "wp plugin activate flxlm-ats --path=${WP_PATH} || true"
 
       - name: Verify the plugin actually landed
         env:
@@ -138,7 +143,7 @@ jobs:
           # php -r is available and gives the same digest.
           LOCAL=$(sha256sum plugin/flxlm-ats/inc/storage.php | cut -d' ' -f1)
           REMOTE=$(ssh -i ~/.ssh/deploy_key -p ${SERVER_PORT:-22} ${SERVER_USER}@${SERVER_HOST} \
-            "php -r 'echo hash_file(\"sha256\", \"/home/claude/site/public_html/wp-content/plugins/flxlm-ats/inc/storage.php\");'")
+            "php -r 'echo hash_file(\"sha256\", \"${WP_PATH}/wp-content/plugins/flxlm-ats/inc/storage.php\");'")
 
           echo "local  $LOCAL"
           echo "remote $REMOTE"
@@ -149,7 +154,7 @@ jobs:
           fi
 
           STATUS=$(ssh -i ~/.ssh/deploy_key -p ${SERVER_PORT:-22} ${SERVER_USER}@${SERVER_HOST} \
-            "wp plugin get flxlm-ats --field=status --path=/home/claude/site/public_html")
+            "wp plugin get flxlm-ats --field=status --path=${WP_PATH}")
           echo "plugin status: $STATUS"
 
           if [ "$STATUS" != "active" ]; then
@@ -177,7 +182,7 @@ jobs:
     timeout-minutes: 2
 
     steps:
-      - name: Purge WPMU DEV hosting cache
+      - name: Flush the WordPress object cache
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
@@ -190,7 +195,7 @@ jobs:
           ssh-keyscan -p ${SERVER_PORT:-22} $SERVER_HOST >> ~/.ssh/known_hosts 2>/dev/null
 
           ssh -i ~/.ssh/deploy_key -p ${SERVER_PORT:-22} ${SERVER_USER}@${SERVER_HOST} \
-            "wp eval 'if(function_exists(\"wpmudev_hosting_purge_static_cache\")){wpmudev_hosting_purge_static_cache();echo \"Hosting cache purged\";}else{echo \"No hosting cache function\";}'"
+            "wp cache flush --path=${WP_PATH}"
 
       - name: Purge Cloudflare cache
         env:
