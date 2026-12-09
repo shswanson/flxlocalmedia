@@ -195,13 +195,11 @@ jobs:
       - name: Purge Cloudflare cache
         env:
           CF_ZONE_ID: ${{ secrets.CF_ZONE_ID }}
-          CF_API_EMAIL: ${{ secrets.CF_API_EMAIL }}
-          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          CF_TOKEN_PURGE: ${{ secrets.CF_TOKEN_PURGE }}
         if: env.CF_ZONE_ID != ''
         run: |
           response=$(curl -s -X POST "https://api.cloudflare.com/client/v4/zones/${CF_ZONE_ID}/purge_cache" \
-            -H "X-Auth-Email: ${CF_API_EMAIL}" \
-            -H "X-Auth-Key: ${CF_API_KEY}" \
+            -H "Authorization: Bearer ${CF_TOKEN_PURGE}" \
             -H "Content-Type: application/json" \
             --data '{"purge_everything":true}')
 
