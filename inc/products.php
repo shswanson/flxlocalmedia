@@ -36,7 +36,7 @@ if ( ! defined( 'FLXLM_SDVOSB_BADGE' ) ) {
 	define( 'FLXLM_SDVOSB_BADGE', 'assets/images/brand/sba-sdvosb-400.png' );
 }
 if ( ! defined( 'FLXLM_SDVOSB_URL' ) ) {
-	define( 'FLXLM_SDVOSB_URL', 'https://veterans.certify.sba.gov/' );
+	define( 'FLXLM_SDVOSB_URL', 'https://search.certifications.sba.gov/profile/W1J2NFT4ZTH9/1AYE4?page=1' );
 }
 if ( ! defined( 'FLXLM_SDVOSB_ALT' ) ) {
 	define( 'FLXLM_SDVOSB_ALT', 'SBA-certified Service-Disabled Veteran-Owned Small Business (SDVOSB)' );

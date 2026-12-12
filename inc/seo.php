@@ -632,7 +632,7 @@ function flxlm_seo_llms_txt() {
 	$groups['Company'] = array_merge( $groups['Company'], $other );
 
 	$out  = "# FLX Local Media\n\n";
-	$out .= "> FLX Local Media (a d/b/a of TOTIB Media, Inc.) is a marketing and media company in the Finger Lakes of New York. It runs seven radio stations and the news site Finger Lakes Daily News, and sells radio, digital, event and content marketing to local businesses. Offices are in Geneva, Auburn and Penn Yan.\n\n";
+	$out .= "> FLX Local Media is a marketing and media company in the Finger Lakes of New York. It runs seven radio stations and the news site Finger Lakes Daily News, and sells radio, digital, event and content marketing to local businesses. Offices are in Geneva, Auburn and Penn Yan.\n\n";
 	$out .= "The Finger Lakes is not a rated radio market. Audience figures on this site come from U.S. Census Bureau data and our own stream logs, and the method is explained on the methodology page.\n";
 
 	$studios = flxlm_get_studios();

@@ -108,8 +108,8 @@ function flxlm_frame_sdvosb_badge( $badge ) {
 	if ( ! is_array( $badge ) || empty( $badge['src'] ) ) {
 		return $badge;
 	}
-	$badge['url'] = 'https://search.certifications.sba.gov/profile/W1J2NFT4ZTH9';
-	$badge['alt'] = 'TOTIB Media Inc, doing business as FLX Local Media, is an SBA-certified Service-Disabled Veteran-Owned Small Business.';
+	$badge['url'] = 'https://search.certifications.sba.gov/profile/W1J2NFT4ZTH9/1AYE4?page=1';
+	$badge['alt'] = 'FLX Local Media is an SBA-certified Service-Disabled Veteran-Owned Small Business.';
 	return $badge;
 }
 add_filter( 'flxlm_sdvosb_badge', 'flxlm_frame_sdvosb_badge', 20 );
