@@ -18,8 +18,8 @@ $flxlm_badge = function_exists( 'flxlm_sdvosb_badge' ) ? flxlm_sdvosb_badge() : 
 if ( ! $flxlm_badge && is_readable( get_template_directory() . '/assets/images/brand/sba-sdvosb-400.png' ) ) {
 	$flxlm_badge = array(
 		'src' => flxlm_asset_url( 'assets/images/brand/sba-sdvosb-400.png' ),
-		'url' => 'https://search.certifications.sba.gov/profile/W1J2NFT4ZTH9',
-		'alt' => 'TOTIB Media Inc, doing business as FLX Local Media, is an SBA-certified Service-Disabled Veteran-Owned Small Business.',
+		'url' => 'https://search.certifications.sba.gov/profile/W1J2NFT4ZTH9/1AYE4?page=1',
+		'alt' => 'FLX Local Media is an SBA-certified Service-Disabled Veteran-Owned Small Business.',
 	);
 }
 ?>
@@ -107,7 +107,7 @@ if ( ! $flxlm_badge && is_readable( get_template_directory() . '/assets/images/b
 	<div class="site-footer__bottom">
 		<div class="container">
 			<p>&copy; <?php echo esc_html( gmdate( 'Y' ) ); ?> <?php echo esc_html( get_bloginfo( 'name' ) ); ?>. All rights reserved. <a href="<?php echo esc_url( home_url( '/privacy-policy/' ) ); ?>">Privacy</a> &middot; <a href="<?php echo esc_url( home_url( '/terms/' ) ); ?>">Terms</a></p>
-			<p class="site-footer__legal">FLX Local Media is a d/b/a of TOTIB Media, Inc., 3568 Lenox Road, Geneva, NY 14456.</p>
+			<p class="site-footer__legal">TOTIB Media, Inc. &middot; 3568 Lenox Road, Geneva, NY 14456</p>
 		</div>
 	</div>
 </footer>
