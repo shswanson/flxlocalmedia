@@ -107,7 +107,7 @@ if ( ! $flxlm_badge && is_readable( get_template_directory() . '/assets/images/b
 	<div class="site-footer__bottom">
 		<div class="container">
 			<p>&copy; <?php echo esc_html( gmdate( 'Y' ) ); ?> <?php echo esc_html( get_bloginfo( 'name' ) ); ?>. All rights reserved. <a href="<?php echo esc_url( home_url( '/privacy-policy/' ) ); ?>">Privacy</a> &middot; <a href="<?php echo esc_url( home_url( '/terms/' ) ); ?>">Terms</a></p>
-			<p class="site-footer__legal">TOTIB Media, Inc. &middot; 3568 Lenox Road, Geneva, NY 14456</p>
+			<p class="site-footer__legal">FLX Local Media &middot; 3568 Lenox Road, Geneva, NY 14456</p>
 		</div>
 	</div>
 </footer>
