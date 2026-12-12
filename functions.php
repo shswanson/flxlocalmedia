@@ -578,3 +578,4 @@ add_action( 'wp_enqueue_scripts', 'flxlm_enqueue_site_bold', 20 );
 // Site redesign: frame (palette, glass nav, logo) and the remaining pages.
 require_once get_template_directory() . '/inc/site-frame.php';
 require_once get_template_directory() . '/inc/site-pages.php';
+require_once get_template_directory() . '/inc/legal-entity-copy.php';
