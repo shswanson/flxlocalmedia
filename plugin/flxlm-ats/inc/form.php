@@ -57,6 +57,14 @@ function flxlm_ats_render_form( $job_id = 0 ) {
 	$sent   = isset( $_GET['applied'] ) ? sanitize_key( wp_unslash( $_GET['applied'] ) ) : '';
 	$error  = isset( $_GET['apply_error'] ) ? sanitize_text_field( wp_unslash( $_GET['apply_error'] ) ) : '';
 
+	// ?source=linkedin on the link a job board sends people to (inc/linkedin-feed.php)
+	// pre-selects that answer to "How did you hear about this job?". Only a key from the
+	// public list counts; anything else leaves the question blank for the applicant.
+	$preselect = isset( $_GET['source'] ) ? sanitize_key( wp_unslash( $_GET['source'] ) ) : '';
+	if ( ! array_key_exists( $preselect, flxlm_ats_sources() ) ) {
+		$preselect = '';
+	}
+
 	ob_start();
 
 	if ( 'success' === $sent ) {
@@ -138,7 +146,7 @@ function flxlm_ats_render_form( $job_id = 0 ) {
 					<select id="flxlm-ats-source" name="source" required>
 						<option value="">Choose one...</option>
 						<?php foreach ( flxlm_ats_sources() as $key => $label ) : ?>
-							<option value="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></option>
+							<option value="<?php echo esc_attr( $key ); ?>"<?php selected( $key, $preselect ); ?>><?php echo esc_html( $label ); ?></option>
 						<?php endforeach; ?>
 					</select>
 				</div>
