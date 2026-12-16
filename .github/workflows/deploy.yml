@@ -22,11 +22,63 @@ env:
 
 jobs:
   deploy:
+    permissions:
+      contents: read
+      id-token: write   # Google sign-in for the private SSH tunnel (fldn#3239)
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
     steps:
       - uses: actions/checkout@v4
+
+      # Public SSH to the news server (34.85.169.92) and the droplet (165.22.32.65) is closed
+      # (fldn#3239). These steps sign in to Google with GitHub's own identity (no stored key) and
+      # send SSH for either server through Google's private tunnel; the droplet is reached
+      # through a relay on the news server's port 2222.
+      - name: Sign in to Google for the private SSH tunnel (fldn#3239)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/571243502097/locations/global/workloadIdentityPools/github/providers/github
+          service_account: gh-deploy@fldn-web-prod.iam.gserviceaccount.com
+
+      - name: Install gcloud for the private SSH tunnel
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Route SSH through the private tunnel
+        run: |
+          mkdir -p ~/.ssh ~/.fldn-ssh/bin && chmod 700 ~/.ssh
+          cat > ~/.fldn-ssh/pinned <<'PINNED'
+          165.22.32.65 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFiq/EvKyRzzgmnYyaD/jIwNww1PTw6pSR1DSzZJlOyZPDcxBiJ8mHgW+0DKhXxpLcFIUPaRD9A2DbWTmUSu4uE=
+          165.22.32.65 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBni5ZnY0TFwG0rTOedHnmEvkv7SZN+u+oWqrxvKfA1c
+          165.22.32.65 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDYDSVB5xxky5J3i+0XGPdYOt+WgiExixbh4PCJ7U/gUPSFFbTJmyCCaAP3GwRUGoEnfaSCY7Unmo9WTCRUnMOtr7Lp09YfX2Q4bs3lEFTdubRFHuEyJQn3RRGOfGtxEkt0t+dPA4g1ZL4XkhOUzj5vvJM6aWhuMOx0lYOrMLrYR7JmEgv3KT8IAyfUumPjfik7sET81Xk8s5Y04e1bjefYu+V3vRHc3wUubLNhUjmvVClcyagOzQpb9hykjsMLL+FFOTvTzQJJzmPTV0lX9tj/AO8DYH9QYq5lSEp4Xx/c0+oEcqCjdM22KAa5ww+fkOG+EycglUvAuclYDwSdb69JLwGu88t8pF+sTMJt68b0LSwdHo1AAyB/wJKADgxydQwMpZFiUvCMBR17ufKOOQ8Pb91u57KwTfQb2GgZD2TYS7vo4t57EEVovgwo9i8rf+bX3NPGOkoflMgkqBfWgdD+O0dRbLnkWbVEP6gPP5U0QJNnXw21LXzaOMUSqjdJfKE=
+          34.85.169.92 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBNpDp9QixBS2FihaKUpQRsv1e8vML0Nj75nimAcjN9YoC7TyYBuGEWhQCkFc8nDk4curuhQBQXgVeUuhJRV0Rwg=
+          34.85.169.92 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMMVWMieBSoMURXszCdJpXvh+MhfF33G8PbsSjU3dGo4
+          34.85.169.92 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDT7cHSiwkIv7GO2ezbH/uKtt6Qrh7qS04+UjIJKUczOrsc4G2ILLtC68TVzjIipynbjQNY8hsn/aUtZrVvDYQZhCoKHBT6PZ4rbzU7fcrWz2lPqIFc5Gs4PeQPdPRkTS5MeOtTXEMk65ZS/6jcDeVPyaRhajWveJsMh3DVhjpdw6w//ruXMpVqyfCg2lZJdY4fv8vMc6AKlUTeO+tmnBoLmYcHlgVfdPBktVNFp0dAv7j7eApckJP4vXiRUET3BFyoTSyStUpB3OB/L/mjpTfMspgdfA8Z9U0Kj14xGnshgH7GKj4eI+U2cBK4Y+MjQH2KsvDF/R6ArLQaDhppOPJ+MgIY1sPLfyWezPVVIV58C2r/ApMFICiJwKR4m+gSxdVuC/GVEJvI5HORDC5TWnvAhfJFgQtdUpQGRGnir1xeN/OA4jICcIiQhSv61YcZ5v07jwL0iv3jdCnamAA2J2187SQ1y6qhtzWjE0Q+EZ4bgFZvVg9yjQwNn1y3gg4IJks=
+          PINNED
+          cat ~/.fldn-ssh/pinned >> ~/.ssh/known_hosts
+          # Match on the address a name resolves to, so a secret holding a hostname still routes.
+          cat >> ~/.ssh/config <<'SSHCFG'
+          Match exec "getent ahostsv4 %h | grep -q '^34\.85\.169\.92 '"
+            HostKeyAlias 34.85.169.92
+            ProxyCommand gcloud compute start-iap-tunnel fldn-web-1 22 --listen-on-stdin --project=fldn-web-prod --zone=us-east4-a --verbosity=error
+          Match exec "getent ahostsv4 %h | grep -q '^165\.22\.32\.65 '"
+            HostKeyAlias 165.22.32.65
+            ProxyCommand gcloud compute start-iap-tunnel fldn-web-1 2222 --listen-on-stdin --project=fldn-web-prod --zone=us-east4-a --verbosity=error
+          SSHCFG
+          chmod 600 ~/.ssh/config
+          # ssh-keyscan can no longer reach either server; answer it for them from the pinned keys.
+          cat > ~/.fldn-ssh/bin/ssh-keyscan <<'SHIM'
+          #!/bin/bash
+          for a in "$@"; do
+            case "$a" in -*) continue;; esac
+            ip=$(getent ahostsv4 "$a" 2>/dev/null | awk 'NR==1{print $1}')
+            case "$ip" in 34.85.169.92|165.22.32.65) grep "^$ip " "$HOME/.fldn-ssh/pinned"; exit 0;; esac
+          done
+          exec /usr/bin/ssh-keyscan "$@"
+          SHIM
+          chmod +x ~/.fldn-ssh/bin/ssh-keyscan
+          echo "$HOME/.fldn-ssh/bin" >> "$GITHUB_PATH"
+
 
       - name: Deploy via rsync
         env:
@@ -71,12 +123,64 @@ jobs:
   #     and was only caught by comparing hashes by hand
   # ---------------------------------------------------------------------------
   deploy-plugin:
+    permissions:
+      contents: read
+      id-token: write   # Google sign-in for the private SSH tunnel (fldn#3239)
     needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
     steps:
       - uses: actions/checkout@v4
+
+      # Public SSH to the news server (34.85.169.92) and the droplet (165.22.32.65) is closed
+      # (fldn#3239). These steps sign in to Google with GitHub's own identity (no stored key) and
+      # send SSH for either server through Google's private tunnel; the droplet is reached
+      # through a relay on the news server's port 2222.
+      - name: Sign in to Google for the private SSH tunnel (fldn#3239)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/571243502097/locations/global/workloadIdentityPools/github/providers/github
+          service_account: gh-deploy@fldn-web-prod.iam.gserviceaccount.com
+
+      - name: Install gcloud for the private SSH tunnel
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Route SSH through the private tunnel
+        run: |
+          mkdir -p ~/.ssh ~/.fldn-ssh/bin && chmod 700 ~/.ssh
+          cat > ~/.fldn-ssh/pinned <<'PINNED'
+          165.22.32.65 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFiq/EvKyRzzgmnYyaD/jIwNww1PTw6pSR1DSzZJlOyZPDcxBiJ8mHgW+0DKhXxpLcFIUPaRD9A2DbWTmUSu4uE=
+          165.22.32.65 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBni5ZnY0TFwG0rTOedHnmEvkv7SZN+u+oWqrxvKfA1c
+          165.22.32.65 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDYDSVB5xxky5J3i+0XGPdYOt+WgiExixbh4PCJ7U/gUPSFFbTJmyCCaAP3GwRUGoEnfaSCY7Unmo9WTCRUnMOtr7Lp09YfX2Q4bs3lEFTdubRFHuEyJQn3RRGOfGtxEkt0t+dPA4g1ZL4XkhOUzj5vvJM6aWhuMOx0lYOrMLrYR7JmEgv3KT8IAyfUumPjfik7sET81Xk8s5Y04e1bjefYu+V3vRHc3wUubLNhUjmvVClcyagOzQpb9hykjsMLL+FFOTvTzQJJzmPTV0lX9tj/AO8DYH9QYq5lSEp4Xx/c0+oEcqCjdM22KAa5ww+fkOG+EycglUvAuclYDwSdb69JLwGu88t8pF+sTMJt68b0LSwdHo1AAyB/wJKADgxydQwMpZFiUvCMBR17ufKOOQ8Pb91u57KwTfQb2GgZD2TYS7vo4t57EEVovgwo9i8rf+bX3NPGOkoflMgkqBfWgdD+O0dRbLnkWbVEP6gPP5U0QJNnXw21LXzaOMUSqjdJfKE=
+          34.85.169.92 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBNpDp9QixBS2FihaKUpQRsv1e8vML0Nj75nimAcjN9YoC7TyYBuGEWhQCkFc8nDk4curuhQBQXgVeUuhJRV0Rwg=
+          34.85.169.92 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMMVWMieBSoMURXszCdJpXvh+MhfF33G8PbsSjU3dGo4
+          34.85.169.92 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDT7cHSiwkIv7GO2ezbH/uKtt6Qrh7qS04+UjIJKUczOrsc4G2ILLtC68TVzjIipynbjQNY8hsn/aUtZrVvDYQZhCoKHBT6PZ4rbzU7fcrWz2lPqIFc5Gs4PeQPdPRkTS5MeOtTXEMk65ZS/6jcDeVPyaRhajWveJsMh3DVhjpdw6w//ruXMpVqyfCg2lZJdY4fv8vMc6AKlUTeO+tmnBoLmYcHlgVfdPBktVNFp0dAv7j7eApckJP4vXiRUET3BFyoTSyStUpB3OB/L/mjpTfMspgdfA8Z9U0Kj14xGnshgH7GKj4eI+U2cBK4Y+MjQH2KsvDF/R6ArLQaDhppOPJ+MgIY1sPLfyWezPVVIV58C2r/ApMFICiJwKR4m+gSxdVuC/GVEJvI5HORDC5TWnvAhfJFgQtdUpQGRGnir1xeN/OA4jICcIiQhSv61YcZ5v07jwL0iv3jdCnamAA2J2187SQ1y6qhtzWjE0Q+EZ4bgFZvVg9yjQwNn1y3gg4IJks=
+          PINNED
+          cat ~/.fldn-ssh/pinned >> ~/.ssh/known_hosts
+          # Match on the address a name resolves to, so a secret holding a hostname still routes.
+          cat >> ~/.ssh/config <<'SSHCFG'
+          Match exec "getent ahostsv4 %h | grep -q '^34\.85\.169\.92 '"
+            HostKeyAlias 34.85.169.92
+            ProxyCommand gcloud compute start-iap-tunnel fldn-web-1 22 --listen-on-stdin --project=fldn-web-prod --zone=us-east4-a --verbosity=error
+          Match exec "getent ahostsv4 %h | grep -q '^165\.22\.32\.65 '"
+            HostKeyAlias 165.22.32.65
+            ProxyCommand gcloud compute start-iap-tunnel fldn-web-1 2222 --listen-on-stdin --project=fldn-web-prod --zone=us-east4-a --verbosity=error
+          SSHCFG
+          chmod 600 ~/.ssh/config
+          # ssh-keyscan can no longer reach either server; answer it for them from the pinned keys.
+          cat > ~/.fldn-ssh/bin/ssh-keyscan <<'SHIM'
+          #!/bin/bash
+          for a in "$@"; do
+            case "$a" in -*) continue;; esac
+            ip=$(getent ahostsv4 "$a" 2>/dev/null | awk 'NR==1{print $1}')
+            case "$ip" in 34.85.169.92|165.22.32.65) grep "^$ip " "$HOME/.fldn-ssh/pinned"; exit 0;; esac
+          done
+          exec /usr/bin/ssh-keyscan "$@"
+          SHIM
+          chmod +x ~/.fldn-ssh/bin/ssh-keyscan
+          echo "$HOME/.fldn-ssh/bin" >> "$GITHUB_PATH"
+
 
       - name: Sync the ATS plugin
         env:
@@ -179,11 +283,63 @@ jobs:
           fi
 
   cache-purge:
+    permissions:
+      contents: read
+      id-token: write   # Google sign-in for the private SSH tunnel (fldn#3239)
     needs: [deploy, deploy-plugin]
     runs-on: ubuntu-latest
     timeout-minutes: 2
 
     steps:
+
+      # Public SSH to the news server (34.85.169.92) and the droplet (165.22.32.65) is closed
+      # (fldn#3239). These steps sign in to Google with GitHub's own identity (no stored key) and
+      # send SSH for either server through Google's private tunnel; the droplet is reached
+      # through a relay on the news server's port 2222.
+      - name: Sign in to Google for the private SSH tunnel (fldn#3239)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/571243502097/locations/global/workloadIdentityPools/github/providers/github
+          service_account: gh-deploy@fldn-web-prod.iam.gserviceaccount.com
+
+      - name: Install gcloud for the private SSH tunnel
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Route SSH through the private tunnel
+        run: |
+          mkdir -p ~/.ssh ~/.fldn-ssh/bin && chmod 700 ~/.ssh
+          cat > ~/.fldn-ssh/pinned <<'PINNED'
+          165.22.32.65 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFiq/EvKyRzzgmnYyaD/jIwNww1PTw6pSR1DSzZJlOyZPDcxBiJ8mHgW+0DKhXxpLcFIUPaRD9A2DbWTmUSu4uE=
+          165.22.32.65 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBni5ZnY0TFwG0rTOedHnmEvkv7SZN+u+oWqrxvKfA1c
+          165.22.32.65 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDYDSVB5xxky5J3i+0XGPdYOt+WgiExixbh4PCJ7U/gUPSFFbTJmyCCaAP3GwRUGoEnfaSCY7Unmo9WTCRUnMOtr7Lp09YfX2Q4bs3lEFTdubRFHuEyJQn3RRGOfGtxEkt0t+dPA4g1ZL4XkhOUzj5vvJM6aWhuMOx0lYOrMLrYR7JmEgv3KT8IAyfUumPjfik7sET81Xk8s5Y04e1bjefYu+V3vRHc3wUubLNhUjmvVClcyagOzQpb9hykjsMLL+FFOTvTzQJJzmPTV0lX9tj/AO8DYH9QYq5lSEp4Xx/c0+oEcqCjdM22KAa5ww+fkOG+EycglUvAuclYDwSdb69JLwGu88t8pF+sTMJt68b0LSwdHo1AAyB/wJKADgxydQwMpZFiUvCMBR17ufKOOQ8Pb91u57KwTfQb2GgZD2TYS7vo4t57EEVovgwo9i8rf+bX3NPGOkoflMgkqBfWgdD+O0dRbLnkWbVEP6gPP5U0QJNnXw21LXzaOMUSqjdJfKE=
+          34.85.169.92 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBNpDp9QixBS2FihaKUpQRsv1e8vML0Nj75nimAcjN9YoC7TyYBuGEWhQCkFc8nDk4curuhQBQXgVeUuhJRV0Rwg=
+          34.85.169.92 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMMVWMieBSoMURXszCdJpXvh+MhfF33G8PbsSjU3dGo4
+          34.85.169.92 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDT7cHSiwkIv7GO2ezbH/uKtt6Qrh7qS04+UjIJKUczOrsc4G2ILLtC68TVzjIipynbjQNY8hsn/aUtZrVvDYQZhCoKHBT6PZ4rbzU7fcrWz2lPqIFc5Gs4PeQPdPRkTS5MeOtTXEMk65ZS/6jcDeVPyaRhajWveJsMh3DVhjpdw6w//ruXMpVqyfCg2lZJdY4fv8vMc6AKlUTeO+tmnBoLmYcHlgVfdPBktVNFp0dAv7j7eApckJP4vXiRUET3BFyoTSyStUpB3OB/L/mjpTfMspgdfA8Z9U0Kj14xGnshgH7GKj4eI+U2cBK4Y+MjQH2KsvDF/R6ArLQaDhppOPJ+MgIY1sPLfyWezPVVIV58C2r/ApMFICiJwKR4m+gSxdVuC/GVEJvI5HORDC5TWnvAhfJFgQtdUpQGRGnir1xeN/OA4jICcIiQhSv61YcZ5v07jwL0iv3jdCnamAA2J2187SQ1y6qhtzWjE0Q+EZ4bgFZvVg9yjQwNn1y3gg4IJks=
+          PINNED
+          cat ~/.fldn-ssh/pinned >> ~/.ssh/known_hosts
+          # Match on the address a name resolves to, so a secret holding a hostname still routes.
+          cat >> ~/.ssh/config <<'SSHCFG'
+          Match exec "getent ahostsv4 %h | grep -q '^34\.85\.169\.92 '"
+            HostKeyAlias 34.85.169.92
+            ProxyCommand gcloud compute start-iap-tunnel fldn-web-1 22 --listen-on-stdin --project=fldn-web-prod --zone=us-east4-a --verbosity=error
+          Match exec "getent ahostsv4 %h | grep -q '^165\.22\.32\.65 '"
+            HostKeyAlias 165.22.32.65
+            ProxyCommand gcloud compute start-iap-tunnel fldn-web-1 2222 --listen-on-stdin --project=fldn-web-prod --zone=us-east4-a --verbosity=error
+          SSHCFG
+          chmod 600 ~/.ssh/config
+          # ssh-keyscan can no longer reach either server; answer it for them from the pinned keys.
+          cat > ~/.fldn-ssh/bin/ssh-keyscan <<'SHIM'
+          #!/bin/bash
+          for a in "$@"; do
+            case "$a" in -*) continue;; esac
+            ip=$(getent ahostsv4 "$a" 2>/dev/null | awk 'NR==1{print $1}')
+            case "$ip" in 34.85.169.92|165.22.32.65) grep "^$ip " "$HOME/.fldn-ssh/pinned"; exit 0;; esac
+          done
+          exec /usr/bin/ssh-keyscan "$@"
+          SHIM
+          chmod +x ~/.fldn-ssh/bin/ssh-keyscan
+          echo "$HOME/.fldn-ssh/bin" >> "$GITHUB_PATH"
+
       - name: Flush the WordPress object cache
         env:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
