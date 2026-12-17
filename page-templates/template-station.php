@@ -315,6 +315,11 @@ get_header();
 						<div class="st-map-box">
 							<div id="station-map" class="station-map" data-station-call="<?php echo esc_attr( $p['call_sign'] ); ?>" role="img" aria-label="<?php echo esc_attr( 'Coverage map for ' . $name ); ?>"></div>
 							<p class="st-footnote"><?php echo esc_html( $map_note ); ?></p>
+							<?php
+							if ( function_exists( 'flxlm_heard_station_link' ) ) {
+								flxlm_heard_station_link( $p['call_sign'] );
+							}
+							?>
 						</div>
 					</div>
 				</section>
