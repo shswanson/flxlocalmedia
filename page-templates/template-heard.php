@@ -65,7 +65,7 @@ flxlm_pg_open();
 				</header>
 				<div class="hw-photos hw-photos--<?php echo (int) count( $r['photos'] ); ?>">
 					<?php foreach ( $r['photos'] as $ph ) : ?>
-						<img src="<?php echo esc_url( $img . $ph['src'] ); ?>" alt="<?php echo esc_attr( $ph['alt'] ); ?>" style="object-position:<?php echo esc_attr( $ph['pos'] ); ?>" loading="lazy" decoding="async">
+						<img src="<?php echo esc_url( $img . $ph['src'] ); ?>" alt="<?php echo esc_attr( $ph['alt'] ); ?>" style="object-position:<?php echo esc_attr( $ph['pos'] ); ?>" decoding="async">
 					<?php endforeach; ?>
 				</div>
 				<div class="hw-card__body">
