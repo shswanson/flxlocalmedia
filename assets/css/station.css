@@ -1065,3 +1065,41 @@ body.flxlm-dark-hero .flxlm-station .st-hero {
 		padding-top: calc(var(--header-height) + 28px);
 	}
 }
+
+/* "Heard Around the World" link under the coverage map on AM stations with reception reports (inc/heard.php, fldn#3260). */
+.flxlm-station .st-heard {
+	display: block;
+	margin-top: 16px;
+	padding: 16px 18px;
+	border-radius: 12px;
+	background: #003b5b;
+	color: #fff;
+	text-decoration: none;
+}
+
+.flxlm-station .st-heard__kick {
+	display: block;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: #e3a72f;
+}
+
+.flxlm-station .st-heard__line {
+	display: block;
+	margin: 4px 0 6px;
+	font-size: 17px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.flxlm-station .st-heard__go {
+	font-size: 14px;
+	text-decoration: underline;
+}
+
+.flxlm-station .st-heard:hover .st-heard__go,
+.flxlm-station .st-heard:focus-visible .st-heard__go {
+	color: #efb64c;
+}

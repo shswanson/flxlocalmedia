@@ -1,0 +1,222 @@
+/* ==========================================================================
+   Heard Around the World (/heard/), fldn#3260.
+   Sits inside the shared site-pages frame (.flxlm-pg): navy hero, gold accents,
+   16px cards, Poppins. Palette from assets/css/flx-tokens.css.
+   ========================================================================== */
+
+.flxlm-pg .hw-stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 32px;
+	margin-top: 24px;
+	color: rgba(255, 255, 255, 0.85);
+	font-size: 14px;
+}
+
+.flxlm-pg .hw-stats strong {
+	display: block;
+	color: var(--gold-400);
+	font-size: 32px;
+	font-weight: 800;
+	line-height: 1.1;
+}
+
+.flxlm-pg .hw-map-section {
+	padding-bottom: 24px;
+}
+
+.flxlm-pg .hw-map {
+	height: 480px;
+	border-radius: 16px;
+	border: 1px solid var(--pg-line);
+	overflow: hidden;
+	z-index: 0;
+}
+
+.flxlm-pg .hw-legend {
+	margin: 12px 0 0;
+	font-size: 14px;
+	color: var(--navy-700);
+}
+
+.flxlm-pg .hw-dot {
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	border-radius: 50%;
+	margin: 0 6px 0 16px;
+	vertical-align: -1px;
+}
+
+.flxlm-pg .hw-dot:first-child {
+	margin-left: 0;
+}
+
+.flxlm-pg .hw-dot--tx {
+	background: var(--navy-800);
+}
+
+.flxlm-pg .hw-dot--rx {
+	background: var(--gold-400);
+	box-shadow: inset 0 0 0 2px var(--navy-800);
+}
+
+.flxlm-pg .hw-legend__note {
+	display: block;
+	margin-top: 4px;
+	color: var(--navy-600);
+}
+
+.flxlm-pg .hw-card {
+	background: #fff;
+	border: 1px solid var(--pg-line);
+	border-radius: 16px;
+	overflow: hidden;
+	margin: 0 auto 32px;
+	max-width: 1000px;
+	scroll-margin-top: 110px;
+}
+
+.flxlm-pg .hw-card__top {
+	padding: 24px 28px 12px;
+}
+
+.flxlm-pg .hw-tag {
+	display: inline-block;
+	background: var(--navy-800);
+	color: #fff;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	padding: 4px 10px;
+	border-radius: 999px;
+}
+
+.flxlm-pg .hw-card__title {
+	margin: 12px 0 4px;
+	font-size: 24px;
+	line-height: 1.25;
+	color: var(--pg-ink);
+}
+
+.flxlm-pg .hw-card__sub {
+	margin: 0;
+	color: var(--navy-600);
+	font-size: 14px;
+}
+
+.flxlm-pg .hw-photos {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+	gap: 8px;
+	padding: 0 28px;
+}
+
+.flxlm-pg .hw-photos img {
+	display: block;
+	width: 100%;
+	height: 300px;
+	object-fit: cover;
+	border-radius: 12px;
+}
+
+.flxlm-pg .hw-photos--1 img {
+	height: 380px;
+}
+
+.flxlm-pg .hw-card__body {
+	display: grid;
+	grid-template-columns: 1.4fr 1fr;
+	gap: 32px;
+	padding: 20px 28px 28px;
+}
+
+.flxlm-pg .hw-quote {
+	margin: 0 0 14px;
+	padding-left: 16px;
+	border-left: 3px solid var(--gold-400);
+	font-size: 17px;
+	color: var(--pg-ink);
+}
+
+.flxlm-pg .hw-audio {
+	width: 100%;
+	margin-top: 8px;
+}
+
+.flxlm-pg .hw-log {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 14px;
+	align-self: start;
+}
+
+.flxlm-pg .hw-log th,
+.flxlm-pg .hw-log td {
+	padding: 8px 0;
+	border-bottom: 1px solid var(--pg-line-soft);
+	text-align: left;
+	vertical-align: top;
+}
+
+.flxlm-pg .hw-log th {
+	width: 40%;
+	font-weight: 500;
+	color: var(--navy-600);
+	padding-right: 12px;
+}
+
+.flxlm-pg .hw-cta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 32px;
+	max-width: 1000px;
+	margin: 0 auto;
+	padding: 32px;
+	border-radius: 16px;
+	background: var(--navy-50);
+	border: 1px solid var(--pg-line);
+}
+
+.flxlm-pg .hw-cta .section__title {
+	margin: 6px 0 8px;
+}
+
+.flxlm-pg .hw-cta p {
+	margin: 0;
+	max-width: 620px;
+}
+
+.flxlm-pg .hw-cta .flx-btn {
+	flex: none;
+}
+
+@media (max-width: 760px) {
+	.flxlm-pg .hw-map {
+		height: 340px;
+	}
+
+	.flxlm-pg .hw-card__top,
+	.flxlm-pg .hw-photos,
+	.flxlm-pg .hw-card__body {
+		padding-left: 18px;
+		padding-right: 18px;
+	}
+
+	.flxlm-pg .hw-card__body {
+		grid-template-columns: 1fr;
+		gap: 20px;
+	}
+
+	.flxlm-pg .hw-photos img,
+	.flxlm-pg .hw-photos--1 img {
+		height: 260px;
+	}
+
+	.flxlm-pg .hw-cta {
+		flex-direction: column;
+		align-items: flex-start;
+		padding: 24px;
+	}
+}
