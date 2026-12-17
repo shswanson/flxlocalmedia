@@ -14,9 +14,8 @@
 	var GOLD = '#e3a72f';
 
 	var map = L.map(el, { scrollWheelZoom: false, worldCopyJump: true });
-	L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-		attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-		subdomains: 'abcd',
+	L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+		attribution: 'Tiles &copy; Esri, HERE, Garmin, USGS',
 		maxZoom: 8
 	}).addTo(map);
 
