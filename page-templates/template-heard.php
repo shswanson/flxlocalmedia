@@ -4,7 +4,8 @@
  *
  * Far-away listener reception reports for our AM stations: a world map with a dot per
  * listening town and a line back to the tower, then one story card per report.
- * Data: flxlm_heard_reports() in inc/heard.php (fldn#3260).
+ * Data: flxlm_heard_reports() in inc/heard.php (fldn#3260). The reception-report
+ * form at the bottom is inc/heard-report.php.
  *
  * @package flxlm
  */
@@ -88,18 +89,13 @@ flxlm_pg_open();
 	</div>
 </section>
 
-<section class="section">
+<section class="section hw-report" id="report" aria-labelledby="hw-report-title">
 	<div class="container">
-		<div class="hw-cta">
-			<div>
-				<span class="flx-eyebrow">Listening from far away?</span>
-				<h2 class="section__title">Send us your reception report</h2>
-				<p>Tell us the date, the time in UTC, the frequency, where you were listening, and what you heard. A recording and a photo of your setup help. We check every report against our program log and send a confirmation.</p>
-			</div>
-			<a class="flx-btn flx-btn--plan" href="mailto:lday@flxlocalmedia.com?subject=Reception%20report">
-				<span class="flx-btn__tx"><b>Send a reception report</b><small>We reply to every one</small></span>
-				<span class="flx-btn__ic" aria-hidden="true">&rarr;</span>
-			</a>
+		<div class="hw-report__wrap">
+			<span class="flx-eyebrow">Listening from far away?</span>
+			<h2 class="section__title" id="hw-report-title">Heard one of our stations? Send a reception report</h2>
+			<p class="hw-report__lead">Tell us when and where you heard us and what was on the air. A recording and a photo of your setup help us confirm it.</p>
+			<?php flxlm_render_heard_report_form(); ?>
 		</div>
 	</div>
 </section>
