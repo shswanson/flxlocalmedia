@@ -79,6 +79,7 @@ function flxlm_form_utm_keys() {
  *   honeypot     a field a person never sees and never fills
  *   dwell time   a form returned faster than a person can type is not a person
  *   rate limit   a handful of submissions per visitor, then silence
+ *   block list   senders who keep getting past everything with spam
  *
  * Every trap answers a bot with the normal "thanks" redirect and sends no email,
  * so a bot believes it succeeded and does not adapt. Each drop is logged.
@@ -93,6 +94,17 @@ const FLXLM_CONTACT_RATE_LIMIT = 3;
 
 /** Length of the rate-limit window, in seconds. */
 const FLXLM_CONTACT_RATE_WINDOW = 10 * MINUTE_IN_SECONDS;
+
+/**
+ * Senders whose submissions are thrown out: no email to anyone, the normal thanks page.
+ * Exact addresses, lower case. Add one when the same address keeps getting past the
+ * lead screen with spam (shswanson/fldn#1638).
+ */
+const FLXLM_CONTACT_BLOCKED_SENDERS = array(
+	// Four unrelated pitches 2026-04 to 2026-12: a healthcare job "for your medical
+	// practice", AI agents for $50 a month, and twice "are you hiring".
+	'jenny.fraser@myyahoo.com',
+);
 
 /** Longest "anything else" message we keep, in characters. Matches the textarea maxlength. */
 const FLXLM_CONTACT_MESSAGE_MAX = 2000;
@@ -136,11 +148,21 @@ function flxlm_contact_ip_hash() {
 /**
  * Leave a trace for a submission we dropped on purpose.
  *
- * @param string $reason honeypot|too_fast|rate_limit.
+ * @param string $reason honeypot|too_fast|blocked_sender|rate_limit.
  */
 function flxlm_contact_log_drop( $reason ) {
 	$hash = flxlm_contact_ip_hash();
 	error_log( 'flxlm_contact: dropped ' . $reason . ' ip_hash=' . ( '' === $hash ? 'none' : substr( $hash, 0, 8 ) ) );
+}
+
+/**
+ * Whether this email address is on the block list.
+ *
+ * @param string $email Sanitized email from the form.
+ * @return bool
+ */
+function flxlm_contact_sender_blocked( $email ) {
+	return in_array( strtolower( trim( (string) $email ) ), FLXLM_CONTACT_BLOCKED_SENDERS, true );
 }
 
 /**
@@ -504,6 +526,12 @@ function flxlm_handle_contact_submit() {
 		$back = wp_get_referer() ? wp_get_referer() : home_url( '/contact/' );
 		wp_safe_redirect( add_query_arg( 'contact', 'missing', remove_query_arg( 'contact', $back ) ) . '#review' );
 		exit;
+	}
+
+	// A sender on the block list: thrown out before the screen, so nobody gets an email.
+	if ( flxlm_contact_sender_blocked( $data['email'] ) ) {
+		flxlm_contact_log_drop( 'blocked_sender' );
+		flxlm_contact_redirect_success();
 	}
 
 	// Too many from one visitor. Checked after the required fields so a person who
