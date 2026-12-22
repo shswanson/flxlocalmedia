@@ -5,7 +5,7 @@ one 1200 x 630 PNG per page in `assets/images/og/<key>.png`. The style is bold: 
 heavy Poppins headline, a gold Kaushan Script eyebrow tilted -3deg, real imagery from the
 theme (the page's own photo, the station logo in the station's colors, the client hero
 photo), one big proof number where the page prints one, a gold bar along the bottom and
-the small FLX logo in the bottom-left corner. Client stories show the hero photo, the
+the FLX Local Media logo (one line, 40 px tall) in the bottom-left corner. Client stories show the hero photo, the
 short hero quote (post meta `hero_quote`, verbatim), the person's name and a dark
 translucent play button.
 

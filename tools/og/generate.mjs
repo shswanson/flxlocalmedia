@@ -86,7 +86,7 @@ const stationLogo = (key) => {
   const m = /assets\/images\/.*$/.exec(row.og.logo);
   return m ? themeFile(m[0]) : row.og.logo;
 };
-const FLX_LOGO = () => dataUri(themeFile('assets/images/brand/FLX-Logo-Horizontal-White.png'));
+const FLX_LOGO = () => dataUri(themeFile('assets/images/brand/FLX-Logo-One-Line-Small-White.svg'));
 
 const NAVY = '#003b5b';
 const NAVY_DEEP = '#002238';
@@ -169,7 +169,7 @@ body{font-family:'Poppins',sans-serif;color:#fff;-webkit-font-smoothing:antialia
 .proof .n{font-weight:900;font-size:88px;line-height:1;letter-spacing:-.03em;color:${GOLD}}
 .proof .l{font-weight:700;font-size:36px;line-height:1.15;color:#fff;margin-top:4px}
 .hl+.proof,.sub+.proof{margin-top:auto}
-.logo{position:absolute;left:56px;bottom:46px;height:34px;z-index:5}
+.logo{position:absolute;left:56px;bottom:38px;height:40px;z-index:5}
 
 /* photo */
 .photo{position:absolute;left:400px;top:0;width:800px;height:630px}
