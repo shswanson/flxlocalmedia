@@ -33,9 +33,9 @@ if ( ! $flxlm_badge && is_readable( get_template_directory() . '/assets/images/b
 			<div class="site-footer__brandline">
 				<a href="<?php echo esc_url( home_url( '/' ) ); ?>" class="site-footer__logo" aria-label="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>, Home">
 					<img
-						src="<?php echo esc_url( flxlm_asset_url( 'assets/images/brand/FLX-Logo-Horizontal-White.svg' ) ); ?>"
+						src="<?php echo esc_url( flxlm_asset_url( 'assets/images/brand/FLX-Logo-One-Line-Small-White.svg' ) ); ?>"
 						alt="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>"
-						width="221"
+						width="228"
 						height="30"
 						loading="lazy"
 					/>

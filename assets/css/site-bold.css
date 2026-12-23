@@ -156,7 +156,7 @@ body.flxlm-dark-hero .fx-header .fx-logo .fx-logo__img--navy {
 
 @media (max-width: 1079px) {
 	.fx-header .fx-logo .fx-logo__img {
-		height: 26px;
+		height: 27px; /* 205 px wide, the brand guide's minimum for this logo. */
 	}
 }
 
