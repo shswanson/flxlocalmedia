@@ -581,8 +581,8 @@ function flxlm_handle_contact_submit() {
 
 	flxlm_contact_mail( $to, $subject, $body, $headers );
 
-	// Allow plugins/integrations to hook in.
-	do_action( 'flxlm_contact_submitted', $data );
+	// inc/lead-record.php listens here (and to flxlm_contact_filtered above) to keep the permanent record.
+	do_action( 'flxlm_contact_submitted', $data, $screen );
 
 	// Redirect back to contact page with success flag.
 	flxlm_contact_redirect_success();
