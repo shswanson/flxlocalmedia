@@ -544,6 +544,7 @@ require_once get_template_directory() . '/inc/careers-blocks.php';
 require_once get_template_directory() . '/inc/helpers.php';
 require_once get_template_directory() . '/inc/hidden-testimonials.php';
 require_once get_template_directory() . '/inc/forms.php';
+require_once get_template_directory() . '/inc/lead-record.php';
 require_once get_template_directory() . '/inc/seo.php';
 require_once get_template_directory() . '/inc/disable-block-editor.php';
 
